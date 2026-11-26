@@ -160,12 +160,18 @@ conversion only in the outbound consumer mapping.
 ## `symbols`
 
 `symbols.get_from_base(symbol_key, provider_code, inst_type)` looks up a
-cross-exchange symbol using the source symbol's `base_asset`. The workflow host
-provides the symbol catalog at `$.symbols`; each record contains `symbol_key`
-and `base_asset`. Provider code and instrument type comparisons are exact.
+cross-exchange symbol using the source symbol's `base_asset` from the host's
+symbol catalog. Provider code and instrument type comparisons are exact.
 The function returns the matching symbol key, `null` when no match exists, and
 fails when more than one target matches. The target provider must differ from
 the source provider.
+
+`symbol.get_target(source_symbol_key, provider_code, inst_type)` finds a
+cross-exchange symbol by matching both the source symbol's `base_asset` and
+`quote_asset`. Provider code and instrument type comparisons are exact. It
+returns the matching symbol key, `null` when no match exists, and fails when
+more than one target matches. The target provider must differ from the source
+provider, and the source symbol must have a quote asset.
 
 ## Host-specific TA indicators
 

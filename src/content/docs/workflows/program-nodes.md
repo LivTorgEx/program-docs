@@ -134,5 +134,23 @@ also register additional functions. Those calls are available only in that
 host and are not portable unless another host provides the same function and
 contract.
 
+The workflow host registers `alert.info(message, symbol_key?)` in addition to
+the standard built-ins.
+
+:::caution[`ta.*` is work in progress for workflows]
+The `ta` namespace (`ta.rsi(...)`, `ta.candle()`, `ta.secure(...)`, and the
+other [built-in TA indicators](../../indicators/built-in-indicators/)) is
+available only in bot strategy programs today. Workflow Program support is
+work in progress. A workflow Program that calls `ta.*` passes
+`strategy.workflow.patch` and `strategy.workflow.validate`, because they check
+syntax only, but fails when the node runs.
+
+Until then, get indicator values in a workflow from a
+[`market_data` node](../external-operations/#public-market-data)
+(`indicators_query` or `screener_query`), or from a bot leg that calculates
+them with `ta.*` and sends them back with a
+[bot report](../external-operations/#reports-from-workflow-started-bots).
+:::
+
 See [syntax](../../language/syntax/) and [built-ins](../../language/built-ins/) for
 language-level details.

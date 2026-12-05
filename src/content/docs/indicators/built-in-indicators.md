@@ -15,6 +15,12 @@ fn main(signal):
     return ta.rsi(14).value
 ```
 
+:::note[Workflows]
+`ta.*` calls are available only in bot strategy programs. Support in workflow
+Program nodes is work in progress; see
+[Workflow Program nodes](../../workflows/program-nodes/#host-specific-functions).
+:::
+
 The same built-in indicator calculator is used by workflow screener queries.
 Workflow nodes use a typed `ScreenerExpression` for filters and can request
 indicator values as columns; see
@@ -87,6 +93,14 @@ ntps = ta.ntps().value
 history uses zero-based offsets, so `[1]` selects the previous candle.
 `ta.ntps().value` is available only for the current candle when NTPS is
 present in the runtime context; it has no historical offsets.
+
+Market-data indicator queries and screener columns also accept the
+parameterless `candle` indicator. There it outputs `open`, `high`, `low`,
+`close` (also `value`), `volume`, `qty_buy`, `qty_sell`, `quote_volume`
+(`asset_buy + asset_sell`), `asset_buy`, and `asset_sell` for each candle.
+Use it in a workflow `indicators_query` to read candle prices next to other
+indicators; see
+[indicators_query](../../workflows/external-operations/#indicators_query).
 
 ## Timeframes and runtime scope
 

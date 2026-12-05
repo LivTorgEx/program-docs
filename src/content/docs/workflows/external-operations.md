@@ -215,29 +215,103 @@ context; the market-data node evaluates the expression.
 
 ### `indicators_query`
 
-Calculates current indicator values from public candle history, with the same
-calculator as the screener UI. It does not read or write stored indicator
-snapshots.
+Returns one symbol's candle history, newest first, with the requested
+indicators calculated on every candle by the same calculator as the screener
+UI. It does not read or write stored indicator snapshots.
 
 | Field | Meaning |
 | --- | --- |
-| `symbol_key` | One symbol. |
-| `symbol_keys` | Page through an explicit list. Omit both to page through eligible symbols. |
-| `indicators` | Required array of `{ name, parameters?, output?, timeframe? }`. `timeframe` is in seconds (`300` = 5m) and overrides the request default. |
-| `page`, `page_size` | One-based page (default 1) and size 1–100 (default 5). |
+| `symbol_key` | Required. One exact, lowercase symbol key. |
+| `timeframe` | Candle size in seconds: `60`, `300`, `900`, `1800`, `3600`, or `14400` (1m to 4h). Defaults to `60`. Every indicator uses this timeframe. |
+| `indicators` | Required, at least one: `{ name, parameters?, output? }`. `output` defaults to `value`. |
+| `page`, `page_size` | One-based page (default 1) and size 1–100 (default 10), covering up to 5,000 candles. |
+| `as_of` | Candle time in milliseconds, aligned to the timeframe. Page 1 returns it; pass it unchanged on later pages (required when `page` > 1) so all pages use the same snapshot. |
 
-The response contains `page`, `page_size`, `total`, and `data`; each item has
-a `symbol_key` and its `indicators`.
+The response contains `symbol_key`, `timeframe`, `as_of`, `page`,
+`page_size`, `total`, and `data`. Each record in `data` has the candle `time`
+in milliseconds and an `indicators` array of `{ name, parameters, values }`;
+`values` maps each requested output to a number, or `null` while an indicator
+has too little history. Without `as_of`, the newest record can be the candle
+that is still open.
+
+#### Candle values
+
+The parameterless `candle` indicator returns the raw candle:
+
+| Output | Value |
+| --- | --- |
+| `open`, `high`, `low`, `close` | Candle prices. `value` is an alias for `close`. |
+| `volume` | Base volume, `qty_buy + qty_sell`. |
+| `qty_buy`, `qty_sell` | Base volume bought and sold by takers. |
+| `quote_volume` | Quote volume, `asset_buy + asset_sell`. |
+| `asset_buy`, `asset_sell` | Quote volume bought and sold by takers. |
+
+Request one selection per output. Candle values and other indicators share
+each record, so prices and indicator levels line up by candle. This request
+returns the last hour of 5m candles with the MRC lower band:
 
 ```json
 {
   "symbol_key": "provider#btc-usdt-swap#swap",
+  "timeframe": 300,
   "indicators": [
-    { "name": "rsi", "parameters": [14], "output": "value", "timeframe": 300 },
-    { "name": "ema", "parameters": [50], "timeframe": 300 }
+    { "name": "candle", "output": "open" },
+    { "name": "candle", "output": "high" },
+    { "name": "candle", "output": "low" },
+    { "name": "candle", "output": "close" },
+    { "name": "candle", "output": "volume" },
+    { "name": "mrc", "parameters": [200], "output": "downsmall" }
+  ],
+  "page_size": 12
+}
+```
+
+One record of the response:
+
+```json
+{
+  "time": 1764900000000,
+  "indicators": [
+    {
+      "name": "candle",
+      "parameters": [],
+      "values": { "open": 100.1, "high": 104.0, "low": 96.2, "close": 103.6, "volume": 1520.4 }
+    },
+    {
+      "name": "mrc",
+      "parameters": [200],
+      "values": { "downsmall": 97.5 }
+    }
   ]
 }
 ```
+
+A Program node after the market-data node can then flag a 5m move over 3% and
+tell a wick through the MRC band from a close below it:
+
+```quantflow
+latest = $.arguments.data.0
+candle = None
+mrc = None
+for group in latest.indicators:
+    if group.name == "candle":
+        candle = group.values
+    if group.name == "mrc":
+        mrc = group.values
+if candle == None || mrc == None || mrc.downsmall == None:
+    return Err("candle and MRC values are required")
+result = object.create()
+result.time = latest.time
+result.move_pct = (candle.close - candle.open) / candle.open * 100
+result.big_move = math.abs(result.move_pct) > 3
+result.wick_below_band = candle.low < mrc.downsmall && candle.close >= mrc.downsmall
+result.closed_below_band = candle.close < mrc.downsmall
+return result
+```
+
+Use `$.arguments.data.1` instead of `.0` to evaluate the last closed candle
+when the newest one may still be open. For 1h or 4h context, add another
+market-data node with `timeframe` `3600` or `14400`.
 
 ## Private account listeners
 

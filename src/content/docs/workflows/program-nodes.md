@@ -1,6 +1,8 @@
 ---
 title: Workflow Program nodes
 description: Inputs, outputs, and host contracts for workflow programs.
+sidebar:
+  order: 11
 ---
 
 # Workflow Program nodes
@@ -14,6 +16,8 @@ not a global QuantFlow variable schema.
 The workflow host provides these top-level values:
 
 - `run_input`: data passed into the workflow run.
+- `system`: read-only platform metadata, such as the provider codes bound to
+  each credential requirement.
 - `run_context`: data shared by the workflow run.
 - `cursor_context`: data associated with the current cursor.
 - `arguments`: the current node's input value.
@@ -32,8 +36,9 @@ The optional `output_schema` validates the program's returned value. Programs
 should return the output shape expected by the next workflow node.
 
 See the
-[workflow format and node schemas](https://github.com/LivTorgEx/trading-platform-rust/blob/main/api_mcp/resources/strategy_workflow_format.md)
-for the current workflow contract, mappings, and schemas.
+[workflow format and node schemas](../workflow-format/)
+for the current workflow contract, mappings, and schemas. Connected MCP
+clients can also read it as `resource://strategy-workflow-format`.
 
 ## Using screener results
 
@@ -49,7 +54,7 @@ response to the next node.
 
 Use `expression` to filter symbols and `indicators` to include calculated
 values in each match. Indicator names, parameters, and output fields are listed
-in the [built-in TA indicator reference](../indicators/built-in-indicators/).
+in the [built-in TA indicator reference](../../indicators/built-in-indicators/).
 Screener filters are sent as a typed `ScreenerExpression` AST. For example,
 this request selects symbols where the 60-second RSI is above 50, and includes
 that RSI value in each result:
@@ -129,5 +134,5 @@ also register additional functions. Those calls are available only in that
 host and are not portable unless another host provides the same function and
 contract.
 
-See [syntax](../language/syntax/) and [built-ins](../language/built-ins/) for
+See [syntax](../../language/syntax/) and [built-ins](../../language/built-ins/) for
 language-level details.

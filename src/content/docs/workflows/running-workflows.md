@@ -63,16 +63,17 @@ tool except the run detail reads.
 | `strategy.lead.workflows.stop` | `workflow_run_id` | The queued stop `command_id`. Confirm with `strategy.workflow.status`. |
 | `strategy.lead.workflows.retry` | exactly one of `workflow_event_id`, `workflow_cursor_id`, `workflow_run_id` | The retry commands. |
 | `strategy.lead.workflows.discard` | exactly one of `workflow_event_id`, `workflow_cursor_id`, `workflow_run_id` | Counts of dismissed events and cursors. |
-| `strategy.lead.workflow_runs.list` | optional `search`, `workflow_id`, `worker_ids`, `user_ids`, `statuses`, `page`, `page_size` | Paged runs (`page_size` 1–100, default 50) with status, active nodes, and the latest step. |
-| `strategy.lead.workflow_runs.get` | `workflow_run_id` | Run overview: cursors without contexts, latest step, and counts. |
-| `strategy.lead.workflow_runs.node.get` | `workflow_run_id`, `node_key` | Every attempt of one node with its input, result, and error. |
+| `strategy.lead.workflow_runs.list` | optional `search`, `workflow_id`, `worker_ids`, `user_ids`, `statuses`, `page`, `page_size` | A page of runs with status, active nodes, and the latest step. |
+| `strategy.lead.workflow_runs.get` | `workflow_run_id` | Run overview: active node keys, latest step, and cursor, step, and event counts. |
+| `strategy.lead.workflow_runs.cursors.list` | `workflow_run_id`, optional `statuses`, `page`, `page_size` | A page of cursors without contexts. |
+| `strategy.lead.workflow_runs.node.get` | `workflow_run_id`, `node_key`, optional `page`, `page_size` | A page of attempts of one node, newest first, with input, result, and error. |
 | `strategy.lead.workflow_runs.event.get` | `workflow_event_id` | One event and its payload. |
 | `strategy.lead.workflow_runs.cursor.get` | `workflow_cursor_id` | One cursor and its contexts. |
 | `strategy.lead.workflow_runs.context.get` | `workflow_run_id` | The run input and runtime context. |
 | `strategy.lead.workflow_runs.trigger` | `workflow_run_id`, `trigger_id`, optional `payload` | Enters a `manual_signal_running` trigger on the run. |
 
-Use the overview first and read node, event, cursor, or context details only
-when you need the payloads.
+Use the overview first, page through cursors when you need them, and read
+node, event, cursor, or context details only when you need the payloads.
 
 ### Follow tools
 
@@ -86,13 +87,43 @@ You must own the follow; every tool takes `follow_id`.
 | `strategy.follow.workflows.trigger` | `workflow_run_id`, `trigger_id`, optional `payload` | Enters a run trigger. |
 | `strategy.follow.workflows.stop` | `workflow_run_id` | Queued stop. |
 | `strategy.follow.workflows.retry` / `.discard` | same as the lead tools | Retry or dismiss errors. |
-| `strategy.follow.workflow_runs.list` | optional `workflow_id`, `limit` (1–100) | Newest runs first, with `has_errors`. |
-| `strategy.follow.workflow_runs.get` | `workflow_run_id` | Cursor names and statuses, error codes, and generic summaries. |
+| `strategy.follow.workflow_runs.list` | optional `workflow_id`, `page`, `page_size` | A page of runs with `has_errors`. |
+| `strategy.follow.workflow_runs.get` | `workflow_run_id` | Run status, `has_errors`, and a summary when a failed run recorded no details. |
+| `strategy.follow.workflow_runs.cursors.list` | `workflow_run_id`, optional `statuses`, `page`, `page_size` | A page of cursor IDs, names, and statuses. |
+| `strategy.follow.workflow_runs.steps.list` | `workflow_run_id`, optional `statuses`, `page`, `page_size` | A page of step attempts with node names, statuses, and generic error summaries. |
+| `strategy.follow.workflow_runs.events.list` | `workflow_run_id`, optional `statuses`, `has_error`, `page`, `page_size` | A page of events with error codes and generic summaries. Event IDs work with `retry` and `discard`. |
 
 Follows do not see trigger schemas, execution definitions, conditions,
 program source, mappings, cursor contexts, step payloads, or raw error text.
 Error details are replaced by generic summaries such as
 `Workflow step failed during execution.`
+
+### Paged lists
+
+Every workflow run list uses one page format, in the apps' API and in the MCP
+tools:
+
+- Request `page` (zero-based, default `0`) and `page_size` (1–100, default
+  `50`).
+- The response is `{ "page", "page_size", "num_items", "data" }`, newest
+  first. `num_items` is the total across all pages.
+- Run details never embed cursor, step, or event lists. Read them through the
+  paged list tools; filter with `statuses` (and `has_error` for events) to
+  find failures without reading the whole history.
+
+```json
+{
+  "page": 0,
+  "page_size": 50,
+  "num_items": 1284,
+  "data": [
+    { "cursor_id": "CURSOR_UUID", "name": "Check balance", "status": "failed" }
+  ]
+}
+```
+
+A run that repeats a node, for example on a scheduler, can record thousands
+of steps and events, so request only the page you need.
 
 ### Common start and trigger errors
 
